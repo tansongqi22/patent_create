@@ -1,0 +1,111 @@
+Option Explicit
+
+Sub ReplacePatentTextStructuredpro()
+    Dim selRng As Range
+    Set selRng = Selection.Range.Duplicate   ' 保存用户原始选区
+    
+    If selRng Is Nothing Or Trim$(selRng.Text) = "" Then
+        MsgBox "请先选中要替换的文本", vbExclamation
+        Exit Sub
+    End If
+    
+    Dim para As Paragraph
+    Dim firstYi As Boolean
+    firstYi = True
+    
+    ' 遍历选中区域的段落
+    For Each para In selRng.Paragraphs
+        Dim r As Range
+        Set r = para.Range.Duplicate
+        ' 去掉段落末尾标记
+        If r.Characters.Count > 0 And Right$(r.Text, 1) = Chr(13) Then
+            r.End = r.End - 1
+        End If
+        
+        ' 直接对段落范围执行文本替换（不考虑公式或图片）
+        Call ReplaceTextSkipImages(r, firstYi)
+    Next para
+    
+    ' 恢复用户原始选区
+    selRng.Select
+End Sub
+
+'------------------- 子程序：文本替换 -------------------
+Sub ReplaceTextSkipImages(r As Range, ByRef firstYi As Boolean)
+    Dim t As String
+    t = r.Text
+    If Len(Trim$(t)) = 0 Then Exit Sub
+    
+    ' 保存片段开头的空白（缩进）
+    Dim leadLen As Long, leadingSpaces As String, content As String
+    leadLen = Len(t) - Len(LTrim$(t))
+    If leadLen > 0 Then
+        leadingSpaces = Left$(t, leadLen)
+    Else
+        leadingSpaces = ""
+    End If
+    content = LTrim$(t)
+    
+    ' ---------- 新增：去掉段首编号 "1."、"2."、"3."... ----------
+    Dim regNum As Object
+    Set regNum = CreateObject("VBScript.RegExp")
+    regNum.Pattern = "^[0-9]+[\.、]\s*"
+    regNum.Global = False
+    If regNum.Test(content) Then
+        content = regNum.Replace(content, "")
+    End If
+    
+    ' ---------- 规则1：删除 "其特征在于，"（兼容中/英文逗号） -----------
+    content = Replace(content, "其特征在于，", "")
+    content = Replace(content, "其特征在于,", "")
+    
+    ' ---------- 规则2：将 "根据权利要求...，" 替换为 "优选地" ----------
+    Dim regReqBased As Object
+    Set regReqBased = CreateObject("VBScript.RegExp")
+    regReqBased.Global = True
+    regReqBased.IgnoreCase = False
+    regReqBased.Pattern = "根据权利要求[^\r\n,，；。.]*[，,]"
+    If regReqBased.Test(content) Then
+        content = regReqBased.Replace(content, "优选地，")
+    End If
+    
+    ' ---------- 规则4：把 "(如)?权利要求...所述" 替换为 "所述" ----------
+    Dim regReq As Object
+    Set regReq = CreateObject("VBScript.RegExp")
+    regReq.Global = True
+    regReq.IgnoreCase = False
+    regReq.Pattern = "(如)?权利要求[^\r\n,，；。.]*所述"
+    If regReq.Test(content) Then
+        content = regReq.Replace(content, "所述")
+    End If
+    
+    ' ---------- 规则3：段首 "一种" 处理 ----------
+    If Len(content) >= 2 Then
+        If Left$(content, 2) = "一种" Then
+            If firstYi Then
+                firstYi = False
+            Else
+                content = "本发明还提供了一种" & Mid$(content, 3)
+            End If
+        End If
+    End If
+    
+    ' ---------- 清理重复逗号，首尾逗号 ----------
+    Do While InStr(content, "，，") > 0
+        content = Replace(content, "，，", "，")
+    Loop
+    Do While InStr(content, ",,") > 0
+        content = Replace(content, ",,", ",")
+    Loop
+    
+    Do While Len(content) > 0 And (Left$(content, 1) = "，" Or Left$(content, 1) = "," Or Left$(content, 1) = "、" Or Left$(content, 1) = " ")
+        content = Mid$(content, 2)
+    Loop
+    
+    Do While Len(content) > 0 And (Right$(content, 1) = "，" Or Right$(content, 1) = "," Or Right$(content, 1) = "、" Or Right$(content, 1) = " ")
+        content = Left$(content, Len(content) - 1)
+    Loop
+    
+    ' 写回文本
+    r.Text = leadingSpaces & content
+End Sub

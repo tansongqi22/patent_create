@@ -1,0 +1,28 @@
+Option Explicit
+
+Sub RemoveEmptyLinesInSelection()
+    Dim selRng As Range
+    Set selRng = Selection.Range.Duplicate   ' 保存原始选区
+    
+    If selRng Is Nothing Or selRng.Text = "" Then
+        MsgBox "请先选中要处理的文本", vbExclamation
+        Exit Sub
+    End If
+    
+    Dim para As Paragraph
+    Dim r As Range
+    
+    ' 从后往前删，避免段落索引错乱
+    For Each para In selRng.Paragraphs
+        Set r = para.Range
+        r.End = r.End - 1   ' 去掉段落标记
+        If Trim(r.Text) = "" Then
+            para.Range.Delete
+        End If
+    Next para
+    
+    ' 恢复原始选区
+    selRng.Select
+End Sub
+
+

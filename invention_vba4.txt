@@ -1,0 +1,40 @@
+Option Explicit
+
+Sub ReplaceBookmarkNamesWithCrossRefs()
+    Dim doc As Document
+    Set doc = ActiveDocument
+    
+    Dim selRng As Range
+    Set selRng = Selection.Range
+    
+    If selRng.Text = "" Then
+        MsgBox "请先选择一段文本区域！", vbExclamation
+        Exit Sub
+    End If
+    
+    Dim bm As Bookmark
+    Dim findRng As Range
+    
+    ' 遍历所有书签
+    For Each bm In doc.Bookmarks
+        Set findRng = selRng.Duplicate
+        With findRng.Find
+            .ClearFormatting
+            .Replacement.ClearFormatting
+            .Text = bm.Name
+            .Forward = True
+            .Wrap = wdFindStop
+            ' 在选区内不断查找该书签名
+            Do While .Execute
+                ' 替换为带超链接的交叉引用字段
+                findRng.Text = ""
+                doc.Fields.Add findRng, wdFieldRef, bm.Name & " \h"
+                ' 移动到字段之后继续查找
+                findRng.Collapse wdCollapseEnd
+            Loop
+        End With
+    Next bm
+    
+    ' MsgBox "处理完成：选中区域内的书签名已替换为带超链接的交叉引用。", vbInformation
+End Sub
+

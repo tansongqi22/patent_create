@@ -1,0 +1,62 @@
+Sub ConnectRectanglesTopToBottom()
+    Dim pg As Visio.Page
+    Dim shp As Visio.Shape
+    Dim rects As New Collection
+    Dim i As Integer, j As Integer
+    Dim conn As Visio.Shape
+    Dim shp1 As Visio.Shape, shp2 As Visio.Shape
+    Dim beginX As Double, beginY As Double
+    Dim endX As Double, endY As Double
+
+    Set pg = ActivePage
+    If pg Is Nothing Then
+        MsgBox "请先打开一个页面。"
+        Exit Sub
+    End If
+
+    ' 找出所有矩形
+    For i = 1 To pg.Shapes.Count
+        Set shp = pg.Shapes(i)
+        If InStr(1, shp.NameU, "Rectangle", vbTextCompare) > 0 _
+           Or InStr(1, shp.Name, "矩形") > 0 Then
+            rects.Add shp
+        End If
+    Next i
+
+    If rects.Count < 2 Then
+        MsgBox "页面上至少需要两个矩形。"
+        Exit Sub
+    End If
+
+    ' 按 Y 坐标从上到下排序
+    For i = 1 To rects.Count - 1
+        For j = i + 1 To rects.Count
+            If rects(i).CellsU("PinY").ResultIU < rects(j).CellsU("PinY").ResultIU Then
+                Dim tmp As Visio.Shape
+                Set tmp = rects(i)
+                Set rects(i) = rects(j)
+                Set rects(j) = tmp
+            End If
+        Next j
+    Next i
+
+    ' 逐个连接
+    For i = 1 To rects.Count - 1
+        Set shp1 = rects(i)
+        Set shp2 = rects(i + 1)
+
+        ' 计算底部和顶部中点坐标
+        beginX = shp1.CellsU("PinX").ResultIU
+        beginY = shp1.CellsU("PinY").ResultIU - shp1.CellsU("Height").ResultIU / 2
+        endX = shp2.CellsU("PinX").ResultIU
+        endY = shp2.CellsU("PinY").ResultIU + shp2.CellsU("Height").ResultIU / 2
+
+        ' 添加连接线
+        Set conn = pg.DrawLine(beginX, beginY, endX, endY)
+
+        ' 设置箭头样式
+        conn.CellsU("EndArrow").FormulaU = "13"
+    Next i
+
+    MsgBox "已完成矩形底部到下一个矩形顶部的箭头连接！"
+End Sub

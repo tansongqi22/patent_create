@@ -1,0 +1,63 @@
+Sub PasteAndSelectBetweenKeywords()
+    Dim doc As Document
+    Set doc = ActiveDocument
+    
+    ' ---------- 获取第3节内容 ----------
+    If doc.Sections.Count < 3 Then
+        MsgBox "文档分节符不足（至少需要3节）！", vbExclamation
+        Exit Sub
+    End If
+    
+    Dim srcRng As Range
+    Set srcRng = doc.Sections(3).Range
+    If srcRng.End > srcRng.Start Then srcRng.End = srcRng.End - 1 ' 去掉分节符
+    
+    ' ---------- 找开始段落 ----------
+    Dim startKeyword As String, endKeyword As String
+    startKeyword = "为了达到上述技术效果，本发明的技术方案如下："
+    endKeyword = "与现有技术相比，本发明技术方案的有益效果是："
+    
+    Dim startPara As Paragraph, endPara As Paragraph
+    Dim i As Long
+    
+    For i = 1 To doc.Paragraphs.Count
+        If InStr(doc.Paragraphs(i).Range.Text, startKeyword) > 0 Then
+            Set startPara = doc.Paragraphs(i)
+        End If
+        If InStr(doc.Paragraphs(i).Range.Text, endKeyword) > 0 Then
+            Set endPara = doc.Paragraphs(i)
+            Exit For
+        End If
+    Next i
+    
+    If startPara Is Nothing Or endPara Is Nothing Then
+        MsgBox "未找到关键段落，请检查关键字。", vbExclamation
+        Exit Sub
+    End If
+    
+    ' ---------- 确定插入位置 ----------
+    Dim insertRng As Range
+    Set insertRng = startPara.Range.Duplicate
+    insertRng.Collapse wdCollapseEnd ' 在开始段落末尾插入
+    
+    ' ---------- 临时文档替换书签为名称 ----------
+    Dim tmpDoc As Document
+    Set tmpDoc = Documents.Add
+    tmpDoc.Range.FormattedText = srcRng.FormattedText
+    
+    Dim bm As Bookmark
+    For Each bm In tmpDoc.Bookmarks
+        bm.Range.Text = bm.Name
+    Next bm
+    
+    ' ---------- 粘贴内容 ----------
+    insertRng.FormattedText = tmpDoc.Range.FormattedText
+    tmpDoc.Close SaveChanges:=False
+    
+    ' ---------- 选中从开始段落末尾到结束段落前的内容 ----------
+    Dim selRng As Range
+    Set selRng = doc.Range(startPara.Range.End, endPara.Range.Start)
+    selRng.Select
+End Sub
+
+

@@ -1,0 +1,48 @@
+Sub DuplicateAllIncludingCurves()
+    Dim pg As Visio.Page
+    Dim shp As Visio.Shape
+    Dim newShp As Visio.Shape
+    Dim shapeIDs() As Long
+    Dim origCount As Long
+    Dim i As Long, j As Long
+    Dim spacing As Double
+    Dim origPinX As Double, origPinY As Double
+
+    Set pg = ActivePage
+    If pg Is Nothing Then
+        MsgBox "请先打开一个页面。"
+        Exit Sub
+    End If
+
+    ' 间距（英寸），这里改成 3 英寸
+    spacing = 3
+
+    origCount = pg.Shapes.Count
+    If origCount = 0 Then
+        MsgBox "当前页面没有形状。"
+        Exit Sub
+    End If
+
+    ReDim shapeIDs(1 To origCount)
+    For i = 1 To origCount
+        shapeIDs(i) = pg.Shapes(i).ID
+    Next i
+
+    For i = 1 To origCount
+        On Error Resume Next
+        Set shp = pg.Shapes.ItemFromID(shapeIDs(i))
+        On Error GoTo 0
+        If Not shp Is Nothing Then
+            origPinX = shp.CellsU("PinX").ResultIU
+            origPinY = shp.CellsU("PinY").ResultIU
+
+            For j = 1 To 2
+                Set newShp = shp.Duplicate
+                newShp.CellsU("PinX").ResultIU = origPinX
+                newShp.CellsU("PinY").ResultIU = origPinY - j * spacing
+            Next j
+        End If
+    Next i
+
+    MsgBox "完成：页面上所有对象已向下等间距复制 2 份（间隔 3 英寸）。"
+End Sub

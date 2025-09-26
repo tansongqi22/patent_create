@@ -1,0 +1,20 @@
+Sub SetSelectionToNormalStyleSafe()
+    Dim p As Paragraph
+    Dim selStart As Long, selEnd As Long
+    selStart = Selection.Start
+    selEnd = Selection.End
+    
+    If Selection Is Nothing Or Trim$(Selection.Text) = "" Then
+        MsgBox "未选中任何内容！", vbExclamation
+        Exit Sub
+    End If
+    
+    For Each p In Selection.Paragraphs
+        p.Style = ActiveDocument.Styles("正文文本")
+    Next p
+    
+    Selection.Start = selStart
+    Selection.End = selEnd
+End Sub
+
+

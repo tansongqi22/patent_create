@@ -1,0 +1,69 @@
+Sub InsertSourceDocIntoThirdSectionWithTargetStyle_Auto()
+    Dim doc As Document
+    Dim sec As Section
+    Dim insertRange As Range
+    Dim targetStyle As Style
+    Dim sourceDoc As Document
+    Dim fso As Object
+    Dim folder As Object
+    Dim file As Object
+    Dim sourcePath As String
+    Dim fname As String
+
+    ' 获取当前文档（模板文档）
+    Set doc = ActiveDocument
+
+    ' 检查文档是否有足够的节
+    If doc.Sections.Count < 3 Then
+        doc.Range.InsertBreak Type:=wdSectionBreakNextPage
+    End If
+
+    ' 获取第三节的范围
+    Set sec = doc.Sections(3)
+    Set insertRange = sec.Range
+    insertRange.Collapse Direction:=wdCollapseStart
+    insertRange.Select
+
+    ' 在当前目录中寻找符合条件的 docx 文件
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set folder = fso.GetFolder(doc.Path)
+    sourcePath = ""
+
+    For Each file In folder.Files
+        If LCase(fso.GetExtensionName(file.Name)) = "docx" Then
+            fname = file.Name
+            ' 排除模板和 (数字) 开头的文件
+            If fname <> doc.Name And fname <> "粤高发明专利模板.docx" Then
+                If Not (Left(fname, 1) = "(" And IsNumeric(Mid(fname, 2, 1))) Then
+                    sourcePath = file.Path
+                    Exit For
+                End If
+            End If
+        End If
+    Next
+
+    If sourcePath = "" Then
+        MsgBox "未找到符合条件的源 docx 文件。", vbExclamation
+        Exit Sub
+    End If
+
+    ' 打开源文档（只读），复制内容并关闭
+    Set sourceDoc = Documents.Open(FileName:=sourcePath, ReadOnly:=True)
+    sourceDoc.Content.Copy
+    sourceDoc.Close False
+
+    ' 粘贴为纯文本
+    doc.Application.Selection.PasteAndFormat (wdFormatPlain)
+
+    ' 检查目标样式是否存在
+    On Error Resume Next
+    Set targetStyle = doc.Styles("正文文本")
+    On Error GoTo 0
+
+    If targetStyle Is Nothing Then
+        Set targetStyle = doc.Styles(wdStyleNormal)
+    End If
+
+    ' 将粘贴的内容应用目标样式
+    doc.Application.Selection.Style = targetStyle
+End Sub

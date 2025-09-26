@@ -1,0 +1,93 @@
+Sub AddBookmarks_ExcludeFieldsOnly_Safe()
+    Dim doc As Document
+    Set doc = ActiveDocument
+    Dim selStart As Long, selEnd As Long
+    selStart = Selection.Start
+    selEnd = Selection.End
+    
+    Dim secRange As Range
+    Dim searchRange As Range
+    Dim bmStart As Long, bmEnd As Long
+    Dim bookmarkIndex As Integer
+    Dim found As Boolean
+    Dim bmName As String
+    
+    bookmarkIndex = 1
+
+    If doc.Sections.Count < 3 Then
+        MsgBox "文档分节符不足！", vbExclamation
+        Exit Sub
+    End If
+
+    Set secRange = doc.Sections(3).Range
+    If secRange.End > secRange.Start Then secRange.End = secRange.End - 1
+    Set searchRange = secRange.Duplicate
+
+    Do
+        found = searchRange.Find.Execute(FindText:="其特征在于，", Forward:=True)
+        If Not found Then Exit Do
+
+        bmStart = searchRange.Start + Len("其特征在于，")
+        If bmStart >= secRange.End Then Exit Do
+
+        ' 避开 Field
+        Dim tempRange As Range
+        Set tempRange = doc.Range(bmStart, secRange.End)
+        Dim f As Field
+        For Each f In tempRange.Fields
+            If f.Result.Start = bmStart And f.Result.End = bmStart Then
+                bmStart = f.Result.End + 1
+            End If
+        Next f
+        If bmStart >= secRange.End Then Exit Do
+
+        ' 找下一段
+        Dim nextRange As Range
+        Set nextRange = doc.Range(bmStart, secRange.End)
+        Dim foundNext As Boolean
+        foundNext = nextRange.Find.Execute(FindText:="其特征在于，", Forward:=True)
+
+        Dim endPara As Paragraph
+        If foundNext Then
+            Set endPara = nextRange.Paragraphs(1).Previous
+        Else
+            Set endPara = secRange.Paragraphs(secRange.Paragraphs.Count)
+        End If
+
+        Do While Not endPara Is Nothing And (Trim(endPara.Range.Text) = "" Or endPara.Range.Text = vbCr)
+            If endPara.Previous Is Nothing Then Exit Do
+            Set endPara = endPara.Previous
+        Loop
+
+        bmEnd = endPara.Range.End - 1
+
+        ' 避开 Field
+        For Each f In doc.Range(bmStart, bmEnd).Fields
+            If f.Result.Start > bmStart And f.Result.Start < bmEnd Then
+                bmEnd = f.Result.Start
+            End If
+        Next f
+
+        ' 创建书签前检查 Range
+        If bmEnd > bmStart Then
+            Dim rngToBookmark As Range
+            Set rngToBookmark = doc.Range(bmStart, bmEnd)
+            If rngToBookmark.Start < rngToBookmark.End Then
+                bmName = "bk_" & bookmarkIndex & "_bookmark"
+                doc.Bookmarks.Add Name:=bmName, Range:=rngToBookmark
+                bookmarkIndex = bookmarkIndex + 1
+            End If
+        End If
+
+        searchRange.Start = bmEnd
+        If searchRange.Start >= secRange.End Then Exit Do
+        searchRange.End = secRange.End
+
+    Loop
+
+    ' 恢复选区
+    Selection.Start = selStart
+    Selection.End = selEnd
+End Sub
+
+
